@@ -6,25 +6,29 @@ function timestamp() {
   return new Date().toISOString().replace('T', ' ').slice(0, 19);
 }
 
+function sanitizeLog(msg) {
+  return String(msg).replace(/[\r\n]+/g, ' ');
+}
+
 const logger = {
   info(msg, ...args) {
-    console.log(`[info] [${timestamp()}] ${msg}`, ...args);
+    console.log(`[info] [${timestamp()}] ${sanitizeLog(msg)}`, ...args);
   },
 
   error(msg, ...args) {
-    console.error(`[error] [${timestamp()}] ${msg}`, ...args);
+    console.error(`[error] [${timestamp()}] ${sanitizeLog(msg)}`, ...args);
   },
 
   auth(msg, ...args) {
-    console.log(`[auth] [${timestamp()}] ${msg}`, ...args);
+    console.log(`[auth] [${timestamp()}] ${sanitizeLog(msg)}`, ...args);
   },
 
   warn(msg, ...args) {
-    console.warn(`[warn] [${timestamp()}] ${msg}`, ...args);
+    console.warn(`[warn] [${timestamp()}] ${sanitizeLog(msg)}`, ...args);
   },
 
   http(msg) {
-    console.log(`[http] [${timestamp()}] ${String(msg).trim()}`);
+    console.log(`[http] [${timestamp()}] ${sanitizeLog(msg).trim()}`);
   },
 
   morganMiddleware() {

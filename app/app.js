@@ -1,8 +1,9 @@
 'use strict';
 
 const path = require('path');
-require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
-require('dotenv').config({ path: path.resolve(__dirname, '.env') });
+const crypto = require('crypto');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env'), quiet: true });
+require('dotenv').config({ path: path.resolve(__dirname, '.env'), quiet: true });
 
 const express = require('express');
 const helmet = require('helmet');
@@ -10,12 +11,27 @@ const session = require('express-session');
 const { passport } = require('./auth');
 const logger = require('./utils/logger');
 const { authLimiter, writeLimiter } = require('./middleware/rateLimiter');
+const { csrfProtection } = require('./middleware/csrf');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const indexRouter = require('./routes/index');
 
 const app = express();
 
 const isProduction = process.env.NODE_ENV === 'production';
+
+if (isProduction) {
+  app.set('trust proxy', 1);
+}
+
+const configuredSecret = typeof process.env.SESSION_SECRET === 'string'
+  ? process.env.SESSION_SECRET
+  : '';
+if (isProduction && configuredSecret.length < 32) {
+  throw new Error('SESSION_SECRET deve essere impostata (>= 32 caratteri) in produzione');
+}
+const sessionSecret = configuredSecret.length >= 32
+  ? configuredSecret
+  : crypto.randomBytes(32).toString('hex');
 
 // Disabilita fingerprinting del framework
 app.disable('x-powered-by');
@@ -58,7 +74,7 @@ app.use(express.static('public'));
 // Gestione sessioni per operatori
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || 'biblioteca-session-secret-key-32chars',
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -73,6 +89,9 @@ app.use(
 // Inizializzazione Passport
 app.use(passport.initialize());
 app.use(passport.session());
+
+// Protezione Anti-CSRF su tutte le richieste mutative
+app.use(csrfProtection);
 
 // Applicazione rate limiters da middleware dedicato
 app.use('/login', authLimiter);

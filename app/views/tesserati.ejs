@@ -75,21 +75,22 @@
                         <div class="btn-group btn-group-sm">
                           <!-- Modifica contatti -->
                           <button
-                            class="btn btn-outline-secondary btn-sm"
+                            type="button"
+                            class="btn btn-outline-secondary btn-sm js-edit-member"
                             data-bs-toggle="modal"
                             data-bs-target="#editMemberModal"
+                            data-cf="<%= t.codice_fiscale %>"
+                            data-cf-masked="<%= t.codice_fiscale_mascherato %>"
+                            data-nome-completo="<%= t.cognome %> <%= t.nome %>"
+                            data-email="<%= t.email %>"
+                            data-indirizzo="<%= t.indirizzo || '' %>"
                             title="Modifica contatti"
-                            onclick="setupEditMemberModal({
-                              cf: '<%= t.codice_fiscale %>',
-                              nomeCompleto: '<%= (t.cognome + ' ' + t.nome).replace(/'/g, '\\\'') %>',
-                              email: '<%= t.email.replace(/'/g, '\\\'') %>',
-                              indirizzo: '<%= (t.indirizzo || '').replace(/'/g, '\\\'') %>'
-                            })"
                           >
                             <i class="bi bi-pencil"></i>
                           </button>
                           <!-- Elimina tesserato -->
-                          <form action="/tesserati/<%= t.codice_fiscale %>/elimina" method="POST" class="d-inline" onsubmit="return confirm('Rimuovere definitivamente il tesserato dall\'anagrafica?')">
+                          <form action="/tesserati/<%= t.codice_fiscale %>/elimina" method="POST" class="d-inline" data-confirm="Rimuovere definitivamente il tesserato dall'anagrafica?">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                             <button type="submit" class="btn btn-outline-danger btn-sm" title="Elimina tesserato" <%= t.prestiti_in_corso > 0 ? 'disabled' : '' %>>
                               <i class="bi bi-trash"></i>
                             </button>
@@ -123,6 +124,7 @@
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <form action="/tesserati" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
           <div class="modal-header">
             <h2 class="h6 modal-title fw-semibold" id="newMemberModalLabel">Iscrizione Nuovo Tesserato</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
@@ -169,6 +171,7 @@
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <form id="editMemberForm" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
           <div class="modal-header">
             <h2 class="h6 modal-title fw-semibold">Modifica Recapiti Tesserato</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
@@ -193,24 +196,4 @@
     </div>
   </div>
 
-  <script>
-    function setupEditMemberModal(m) {
-      document.getElementById('editMemberForm').action = '/tesserati/' + encodeURIComponent(m.cf) + '/modifica';
-      document.getElementById('editMemberNameDisplay').textContent = m.nomeCompleto + ' (' + m.cf + ')';
-      document.getElementById('edit_member_email').value = m.email;
-      document.getElementById('edit_member_address').value = m.indirizzo;
-    }
-
-    const searchMemberInput = document.getElementById('searchMemberInput');
-    if (searchMemberInput) {
-      searchMemberInput.addEventListener('input', function(e) {
-        const val = e.target.value.toLowerCase().trim();
-        const rows = document.querySelectorAll('.member-row');
-        rows.forEach(r => {
-          const text = r.textContent.toLowerCase();
-          r.style.display = text.includes(val) ? '' : 'none';
-        });
-      });
-    }
-  </script>
 <%- include('partials/footer') %>

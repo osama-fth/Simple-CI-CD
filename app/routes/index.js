@@ -303,7 +303,7 @@ router.post('/prestiti', async (req, res, next) => {
       codice_fiscale: cleanCF,
       data_restituzione_prevista: dateStr,
     });
-    logger.info(`Prestito registrato #${prestito.id_prestito}: Copia [${cleanInv}] a [${cleanCF}] da @${req.user.username}`);
+    logger.info(`Prestito registrato #${prestito.id_prestito}: Copia [${cleanInv}] a [${maskFiscalCode(cleanCF)}] da @${req.user.username}`);
     return res.redirect('/prestiti?success=Prestito+registrato+correttamente');
   } catch (err) {
     logger.warn(`Tentativo creazione prestito fallito: ${err.message}`);
@@ -410,10 +410,10 @@ router.post('/tesserati', async (req, res, next) => {
       email: cleanEmail,
       indirizzo: indirizzo ? String(indirizzo).trim() : null,
     });
-    logger.info(`Nuovo tesserato iscritto: [${cleanCF}] ${cleanNome} ${cleanCognome} da @${req.user.username}`);
+    logger.info(`Nuovo tesserato iscritto: [${maskFiscalCode(cleanCF)}] ${cleanNome} ${cleanCognome} da @${req.user.username}`);
     return res.redirect('/tesserati?success=Tesserato+registrato+correttamente');
   } catch (err) {
-    logger.error(`Errore registrazione tesserato [${cleanCF}]: ${err.message}`);
+    logger.error(`Errore registrazione tesserato [${maskFiscalCode(cleanCF)}]: ${err.message}`);
     if (err.code === '23505') {
       return res.redirect('/tesserati?error=Codice+fiscale+o+email+già+presenti+nel+sistema');
     }
@@ -439,10 +439,10 @@ router.post('/tesserati/:cf/modifica', async (req, res, next) => {
     if (!updated) {
       return res.redirect('/tesserati?error=Tesserato+non+trovato');
     }
-    logger.info(`Contatti tesserato [${cf}] aggiornati da @${req.user.username}`);
+    logger.info(`Contatti tesserato [${maskFiscalCode(cf)}] aggiornati da @${req.user.username}`);
     return res.redirect('/tesserati?success=Dati+tesserato+aggiornati');
   } catch (err) {
-    logger.error(`Errore modifica tesserato [${cf}]: ${err.message}`);
+    logger.error(`Errore modifica tesserato [${maskFiscalCode(cf)}]: ${err.message}`);
     next(err);
   }
 });
@@ -452,10 +452,10 @@ router.post('/tesserati/:cf/elimina', async (req, res, next) => {
   const cf = req.params.cf;
   try {
     await libraryDAO.eliminaTesserato(cf);
-    logger.info(`Tesserato [${cf}] rimosso dall'anagrafica da @${req.user.username}`);
+    logger.info(`Tesserato [${maskFiscalCode(cf)}] rimosso dall'anagrafica da @${req.user.username}`);
     return res.redirect('/tesserati?success=Tesserato+eliminato+dall\'anagrafica');
   } catch (err) {
-    logger.error(`Errore eliminazione tesserato [${cf}]: ${err.message}`);
+    logger.error(`Errore eliminazione tesserato [${maskFiscalCode(cf)}]: ${err.message}`);
     if (err.code === 'ACTIVE_LOANS_EXIST') {
       return res.redirect('/tesserati?error=Impossibile+eliminare:+il+tesserato+ha+prestiti+in+corso');
     }

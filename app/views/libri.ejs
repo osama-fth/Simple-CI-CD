@@ -70,37 +70,37 @@
                         <div class="btn-group btn-group-sm">
                           <!-- Aggiungi copia -->
                           <button
-                            class="btn btn-outline-secondary btn-sm"
+                            type="button"
+                            class="btn btn-outline-secondary btn-sm js-add-copy"
                             data-bs-toggle="modal"
                             data-bs-target="#addCopyModal"
                             data-isbn="<%= b.isbn %>"
                             data-title="<%= b.titolo %>"
                             title="Aggiungi copia fisica"
-                            onclick="setupAddCopyModal('<%= b.isbn %>', '<%= b.titolo.replace(/'/g, '\\\'') %>')"
                           >
                             <i class="bi bi-plus-square"></i>
                           </button>
                           <!-- Modifica libro -->
                           <button
-                            class="btn btn-outline-secondary btn-sm"
+                            type="button"
+                            class="btn btn-outline-secondary btn-sm js-edit-book"
                             data-bs-toggle="modal"
                             data-bs-target="#editBookModal"
+                            data-isbn="<%= b.isbn %>"
+                            data-titolo="<%= b.titolo %>"
+                            data-anno="<%= b.anno_pubblicazione || '' %>"
+                            data-pagine="<%= b.numero_pagine || '' %>"
+                            data-genere="<%= b.nome_genere %>"
+                            data-fascia="<%= b.categoria_eta %>"
+                            data-editore="<%= b.nome_editore || '' %>"
+                            data-descrizione="<%= b.descrizione || '' %>"
                             title="Modifica scheda"
-                            onclick="setupEditBookModal({
-                              isbn: '<%= b.isbn %>',
-                              titolo: '<%= b.titolo.replace(/'/g, '\\\'') %>',
-                              anno: '<%= b.anno_pubblicazione || '' %>',
-                              pagine: '<%= b.numero_pagine || '' %>',
-                              genere: '<%= b.nome_genere %>',
-                              fascia: '<%= b.categoria_eta %>',
-                              editore: '<%= (b.nome_editore || '').replace(/'/g, '\\\'') %>',
-                              descrizione: '<%= (b.descrizione || '').replace(/'/g, '\\\'').replace(/\n/g, ' ') %>'
-                            })"
                           >
                             <i class="bi bi-pencil"></i>
                           </button>
                           <!-- Elimina libro -->
-                          <form action="/libri/<%= b.isbn %>/elimina" method="POST" class="d-inline" onsubmit="return confirm('Eliminare il titolo e tutte le copie non prestate?')">
+                          <form action="/libri/<%= b.isbn %>/elimina" method="POST" class="d-inline" data-confirm="Eliminare il titolo e tutte le copie non prestate?">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                             <button type="submit" class="btn btn-outline-danger btn-sm" title="Elimina titolo">
                               <i class="bi bi-trash"></i>
                             </button>
@@ -134,6 +134,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content">
         <form action="/libri" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
           <div class="modal-header">
             <h2 class="h6 modal-title fw-semibold" id="newBookModalLabel">Nuova Scheda Libro</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
@@ -203,6 +204,7 @@
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <form id="addCopyForm" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
           <div class="modal-header">
             <h2 class="h6 modal-title fw-semibold">Nuova Copia Fisica</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
@@ -236,6 +238,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content">
         <form id="editBookForm" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
           <div class="modal-header">
             <h2 class="h6 modal-title fw-semibold">Modifica Scheda Libro</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
@@ -298,36 +301,4 @@
     </div>
   </div>
 
-  <script>
-    function setupAddCopyModal(isbn, title) {
-      document.getElementById('addCopyForm').action = '/libri/' + encodeURIComponent(isbn) + '/copie';
-      document.getElementById('addCopyBookTitle').textContent = 'Aggiunta copia per: ' + title;
-      document.getElementById('copy_inventory').value = '';
-    }
-
-    function setupEditBookModal(book) {
-      document.getElementById('editBookForm').action = '/libri/' + encodeURIComponent(book.isbn) + '/modifica';
-      document.getElementById('edit_isbn_display').value = book.isbn;
-      document.getElementById('edit_titolo').value = book.titolo;
-      document.getElementById('edit_anno').value = book.anno;
-      document.getElementById('edit_pagine').value = book.pagine;
-      document.getElementById('edit_genere').value = book.genere;
-      document.getElementById('edit_eta').value = book.fascia;
-      document.getElementById('edit_editore').value = book.editore;
-      document.getElementById('edit_descrizione').value = book.descrizione;
-    }
-
-    // Ricerca istantanea lato client durante la digitazione
-    const searchInput = document.getElementById('searchBookInput');
-    if (searchInput) {
-      searchInput.addEventListener('input', function(e) {
-        const val = e.target.value.toLowerCase().trim();
-        const rows = document.querySelectorAll('.book-row');
-        rows.forEach(r => {
-          const text = r.textContent.toLowerCase();
-          r.style.display = text.includes(val) ? '' : 'none';
-        });
-      });
-    }
-  </script>
 <%- include('partials/footer') %>

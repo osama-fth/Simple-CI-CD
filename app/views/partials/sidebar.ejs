@@ -49,6 +49,7 @@
         </div>
       </div>
       <form action="/logout" method="POST" class="m-0 flex-shrink-0">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
         <button type="submit" class="btn btn-outline-secondary btn-sm px-2 py-1 text-white-50 hover-white" title="Disconnetti sessione">
           <i class="bi bi-box-arrow-right"></i>
         </button>
