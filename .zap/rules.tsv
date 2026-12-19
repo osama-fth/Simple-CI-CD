@@ -1,0 +1,30 @@
+# OWASP ZAP Baseline Policy (DevSecOps Gate)
+# Format: <plugin-id>\t<ACTION: FAIL|WARN|IGNORE>\t<description>
+
+# Blocking security findings (FAIL -> exit code 1)
+10202	FAIL	Absence of Anti-CSRF Tokens
+10038	FAIL	Content Security Policy (CSP) Header Not Set
+10021	FAIL	X-Content-Type-Options Header Missing
+10020	FAIL	Missing Anti-clickjacking Header
+10010	FAIL	Cookie No HttpOnly Flag
+10054	FAIL	Cookie without SameSite Attribute
+10037	FAIL	Server Leaks Information via "X-Powered-By" HTTP Response Header Field(s)
+10036	FAIL	Server Leaks Version Information via "Server" HTTP Response Header Field(s)
+10055	FAIL	CSP: Wildcard Directive or unsafe-inline
+40012	FAIL	Cross Site Scripting (Reflected)
+40014	FAIL	Cross Site Scripting (Persistent)
+40018	FAIL	SQL Injection
+
+# Local HTTP test environment exceptions (documented in REPORT.md)
+# In CI DAST runs over internal Docker HTTP (TLS terminates at production reverse proxy)
+10035	IGNORE	Strict-Transport-Security Header Not Set (HTTP-only local CI container)
+10011	IGNORE	Cookie Without Secure Flag (HTTP-only local CI container)
+10096	IGNORE	Timestamp Disclosure (Bootstrap/Express static metadata)
+10098	IGNORE	Cross-Domain Misconfiguration (informational)
+10049	IGNORE	Storable and Cacheable Content (informational on public login page)
+10027	IGNORE	Information Disclosure - Suspicious Comments (informational)
+90004	IGNORE	Insufficient Site Isolation Against Spectre Vulnerability Header (COEP disabled for CDN)
+10063	IGNORE	Permissions Policy Header Not Set (informational)
+10109	IGNORE	Modern Web Application (informational)
+10015	IGNORE	Re-examine Cache-control Directives (informational)
+100000	IGNORE	A Client Error response code was returned by the server (404 probe)

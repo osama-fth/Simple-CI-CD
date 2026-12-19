@@ -1,0 +1,64 @@
+rules:
+  - id: express-hardcoded-session-secret-fallback
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      Hardcoded fallback for SESSION_SECRET allows session cookie forgery when the
+      environment variable is unset. Fail fast or generate an ephemeral dev-only secret.
+    metadata:
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+      owasp: "A07:2021 - Identification and Authentication Failures"
+    pattern: process.env.SESSION_SECRET || "..."
+
+  - id: express-missing-csrf-middleware
+    languages: [javascript]
+    severity: ERROR
+    message: >
+      Express application uses express-session without CSRF protection middleware.
+      Add a synchronizer token or double-submit CSRF check on mutating requests.
+    metadata:
+      cwe: "CWE-352: Cross-Site Request Forgery (CSRF)"
+      owasp: "A01:2021 - Broken Access Control"
+    patterns:
+      - pattern: app.use(session(...))
+      - pattern-not-inside: |
+          ...
+          app.use(csrfProtection)
+          ...
+
+  - id: ejs-inline-event-handler
+    languages: [generic]
+    paths:
+      include:
+        - "*.ejs"
+    severity: ERROR
+    message: >
+      Inline event handler (onclick/onsubmit) in EJS template violates strict CSP
+      without unsafe-inline and risks attribute/XSS injection when interpolating data.
+    metadata:
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation"
+      owasp: "A03:2021 - Injection"
+    pattern-regex: '\son(click|submit|change|input|load)\s*='
+
+  - id: ejs-inline-script-block
+    languages: [generic]
+    paths:
+      include:
+        - "*.ejs"
+    severity: WARNING
+    message: >
+      Inline <script> block in EJS template is blocked by strict Content-Security-Policy
+      (script-src 'self'). Move client logic to an external script under public/javascripts/.
+    metadata:
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation"
+    pattern-regex: '<script\s*>'
+
+  - id: raw-fiscal-code-in-log
+    languages: [javascript]
+    severity: WARNING
+    message: >
+      Potential unmasked Codice Fiscale (PII) written to application logs.
+      Use maskFiscalCode() before logging.
+    metadata:
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+    pattern-regex: 'logger\.(info|warn|error)\([^)]*\$\{(cleanCF|cf)\}'

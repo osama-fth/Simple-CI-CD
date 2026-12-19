@@ -1,0 +1,239 @@
+name: DevSecOps CI/CD (Security Gates)
+
+on:
+  push:
+    branches: [ main, refactor, demo/vulnerable ]
+  pull_request:
+    branches: [ main, refactor ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devsecops-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code-quality-and-sec-tests:
+    name: Lint & Security Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: 'app/package-lock.json'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run security unit tests
+        env:
+          NODE_ENV: test
+          SESSION_SECRET: ci-ephemeral-unit-test-secret-32chars-minimum
+        run: npm run test:security
+
+  secret-scan:
+    name: Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Gitleaks v8.24.2
+        run: |
+          ARCH=$(uname -m)
+          case "$ARCH" in
+            x86_64) GL_ARCH="x64" ;;
+            aarch64|arm64) GL_ARCH="arm64" ;;
+            *) echo "Unsupported arch: $ARCH" && exit 1 ;;
+          esac
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_${GL_ARCH}.tar.gz" \
+            | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks version
+
+      - name: Scan full Git history with default Gitleaks rules
+        run: |
+          printf '[extend]\nuseDefault = true\n' > /tmp/gitleaks-default.toml
+          /tmp/gitleaks git . --config /tmp/gitleaks-default.toml --verbose --redact --exit-code 1
+
+      - name: Scan tracked files with project secret policy
+        run: |
+          rm -rf /tmp/gitleaks-tracked
+          mkdir -p /tmp/gitleaks-tracked
+          git ls-files -z | xargs -0 -I{} sh -c 'if [ -f "$1" ]; then mkdir -p "/tmp/gitleaks-tracked/$(dirname "$1")" && cp "$1" "/tmp/gitleaks-tracked/$1"; fi' _ {}
+          /tmp/gitleaks dir /tmp/gitleaks-tracked --config .gitleaks.toml --verbose --redact --exit-code 1
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep SAST scan (v1.190.0)
+        run: |
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            semgrep/semgrep:1.190.0 \
+            semgrep scan \
+              --config p/javascript \
+              --config p/nodejs \
+              --config p/owasp-top-ten \
+              --config /src/.semgrep.yml \
+              --severity ERROR \
+              --error \
+              --metrics=off \
+              /src/app
+
+  trivy-security-scans:
+    name: SCA, SBOM, IaC & Container Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Trivy v0.77.0
+        id: install_trivy
+        run: |
+          ARCH=$(uname -m)
+          case "$ARCH" in
+            x86_64) TRIVY_ARCH="64bit" ;;
+            aarch64|arm64) TRIVY_ARCH="ARM64" ;;
+            *) echo "Unsupported arch: $ARCH" && exit 1 ;;
+          esac
+          curl -sSfL "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-${TRIVY_ARCH}.tar.gz" \
+            | tar -xz -C /tmp trivy
+          /tmp/trivy --version
+
+      - name: SCA scan on Node dependencies (HIGH/CRITICAL)
+        if: ${{ !cancelled() && steps.install_trivy.outcome == 'success' }}
+        run: |
+          /tmp/trivy fs \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            app
+
+      - name: Generate CycloneDX SBOM
+        if: ${{ !cancelled() && steps.install_trivy.outcome == 'success' }}
+        run: |
+          /tmp/trivy fs \
+            --format cyclonedx \
+            --quiet \
+            --output /tmp/sbom-cyclonedx.json \
+            app
+          echo "SBOM CycloneDX generato: $(wc -c < /tmp/sbom-cyclonedx.json) bytes"
+
+      - name: Upload SBOM artifact (GitHub Actions)
+        if: ${{ !env.ACT && !cancelled() && steps.install_trivy.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: /tmp/sbom-cyclonedx.json
+          retention-days: 14
+
+      - name: IaC & Dockerfile misconfiguration scan (HIGH/CRITICAL)
+        if: ${{ !cancelled() && steps.install_trivy.outcome == 'success' }}
+        run: |
+          /tmp/trivy config \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            .
+
+      - name: Build application Docker image
+        if: ${{ !cancelled() && steps.install_trivy.outcome == 'success' }}
+        run: docker build -t library-management-system:ci ./app
+
+      - name: Container image scan - Application (HIGH/CRITICAL)
+        if: ${{ !cancelled() && steps.install_trivy.outcome == 'success' }}
+        run: |
+          /tmp/trivy image \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            library-management-system:ci
+
+      - name: Container image scan - PostgreSQL (HIGH/CRITICAL)
+        if: ${{ !cancelled() && steps.install_trivy.outcome == 'success' }}
+        run: |
+          DB_IMAGE=$(grep -E '^\s*image:\s*postgres:' docker-compose.yml | awk '{print $2}' | tr -d '"' | tr -d "'")
+          echo "Scanning DB image: $DB_IMAGE"
+          docker pull -q "$DB_IMAGE"
+          /tmp/trivy image \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            "$DB_IMAGE"
+
+  integration-and-dast:
+    name: Integration Tests & DAST (OWASP ZAP)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare CI environment file
+        run: |
+          if [ ! -f .env ]; then
+            cp .env.example .env
+            sed -i 's/CHANGE_ME_SESSION_SECRET_MIN_32_CHARS/ci-ephemeral-session-secret-key-for-tests-32c/g' .env
+            sed -i 's/CHANGE_ME_DB_PASSWORD/CiTestDbPass123!/g' .env
+            touch /tmp/.ci_devsecops_created_env
+          fi
+
+      - name: Start application stack
+        run: docker compose -f docker-compose.yml -p ci-dast up -d --build --wait
+
+      - name: Run integration tests against PostgreSQL
+        run: docker compose -f docker-compose.yml -p ci-dast run --rm --no-deps -v "$PWD/app/test:/app/test:ro" app npm run test
+
+      - name: Run security tests against live container
+        run: docker compose -f docker-compose.yml -p ci-dast run --rm --no-deps -v "$PWD/app/test:/app/test:ro" app npm run test:security
+
+      - name: Run OWASP ZAP Baseline DAST scan
+        run: |
+          docker run --rm \
+            --network ci-dast_default \
+            -v "$PWD/.zap/rules.tsv:/zap/wrk/rules.tsv:ro" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://app:3000/login -c rules.tsv -I
+
+      - name: Cleanup stack
+        if: always()
+        run: |
+          docker compose -f docker-compose.yml -p ci-dast down -v --remove-orphans || true
+          if [ -f /tmp/.ci_devsecops_created_env ]; then
+            rm -f .env /tmp/.ci_devsecops_created_env
+          fi
+
+  deploy:
+    name: Production Deploy Gate
+    runs-on: ubuntu-latest
+    needs:
+      - code-quality-and-sec-tests
+      - secret-scan
+      - sast
+      - trivy-security-scans
+      - integration-and-dast
+    steps:
+      - name: Deploy approved artifact
+        run: |
+          echo "================================================================"
+          echo "TUTTI I SECURITY GATE SUPERATI - DEPLOY AUTORIZZATO"
+          echo "SAST, Secret Scan, SCA/SBOM, IaC, Container Scan e DAST: PASS"
+          echo "================================================================"
