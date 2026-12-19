@@ -1,14 +1,18 @@
 services:
   db:
-    image: postgres:17.7-alpine
+    image: cgr.dev/chainguard/postgres:latest
     container_name: libraryManagementSystem-db
     env_file:
       - ./.env
     volumes:
       - db-data:/var/lib/postgresql/data
-      - ./postgres:/docker-entrypoint-initdb.d:ro
+      - ./postgres:/var/lib/postgres/initdb:ro
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -21,18 +25,29 @@ services:
     container_name: libraryManagementSystem-app
     env_file:
       - ./.env
+    environment:
+      - PORT=3000
     ports:
-      - "${APP_PORT}:3000"
+      - "${APP_PORT:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/login"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 5s
-    command: npm start
+    command: node ./bin/www
 
 volumes:
   db-data:
