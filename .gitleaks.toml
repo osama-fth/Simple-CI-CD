@@ -6,13 +6,13 @@ useDefault = true
 [[rules]]
 id = "hardcoded-session-secret-fallback"
 description = "Hardcoded Express session secret fallback in application code"
-regex = '''(?i)SESSION_SECRET\s*\|\|\s*['"][^'"]{8,}['"]'''
+regex = '''(?i)SESSION_SECRET\s*\|\|\s*['"]([^'"]{8,})['"]'''
 keywords = ["SESSION_SECRET"]
 
 [[rules]]
 id = "env-example-non-placeholder-secret"
 description = "Non-placeholder secret or password committed in .env or .env.example"
-regex = '''(?i)(POSTGRES_PASSWORD|SESSION_SECRET)=[^\s#]{8,}'''
+regex = '''(?i)(?:POSTGRES_PASSWORD|SESSION_SECRET)=([^\s#]{8,})'''
 path = '''\.env(\.example)?$'''
 keywords = ["POSTGRES_PASSWORD", "SESSION_SECRET"]
   [rules.allowlist]
@@ -25,7 +25,7 @@ keywords = ["POSTGRES_PASSWORD", "SESSION_SECRET"]
 [[rules]]
 id = "plaintext-password-in-sql-comment"
 description = "Plaintext credential documented in SQL seed file"
-regex = '''(?i)password[^:\n]{0,20}:\s*[A-Za-z0-9!@#$%^&*_-]{6,}'''
+regex = '''(?i)password[^:\n]{0,20}:\s*([A-Za-z0-9!@#$%^&*_-]{6,})'''
 path = '''\.sql$'''
 keywords = ["password"]
   [rules.allowlist]

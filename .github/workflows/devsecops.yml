@@ -171,7 +171,7 @@ jobs:
       - name: Container image scan - PostgreSQL (HIGH/CRITICAL)
         if: ${{ !cancelled() && steps.install_trivy.outcome == 'success' }}
         run: |
-          DB_IMAGE=$(grep -E '^\s*image:\s*postgres:' docker-compose.yml | awk '{print $2}' | tr -d '"' | tr -d "'")
+          DB_IMAGE=$(grep -E '^\s*image:\s*.*postgres:' docker-compose.yml | awk '{print $2}' | tr -d '"' | tr -d "'")
           echo "Scanning DB image: $DB_IMAGE"
           docker pull -q "$DB_IMAGE"
           /tmp/trivy image \
@@ -200,10 +200,10 @@ jobs:
         run: docker compose -f docker-compose.yml -p ci-dast up -d --build --wait
 
       - name: Run integration tests against PostgreSQL
-        run: docker compose -f docker-compose.yml -p ci-dast run --rm --no-deps -v "$PWD/app/test:/app/test:ro" app npm run test
+        run: docker compose -f docker-compose.yml -p ci-dast run --rm --no-deps -v "$PWD/app/test:/app/test:ro" app node test/test.js
 
       - name: Run security tests against live container
-        run: docker compose -f docker-compose.yml -p ci-dast run --rm --no-deps -v "$PWD/app/test:/app/test:ro" app npm run test:security
+        run: docker compose -f docker-compose.yml -p ci-dast run --rm --no-deps -e VERIFY_AUTH_DB=1 -v "$PWD/app/test:/app/test:ro" app node test/security.test.js
 
       - name: Run OWASP ZAP Baseline DAST scan
         run: |

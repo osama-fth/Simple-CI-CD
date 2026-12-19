@@ -59,7 +59,7 @@ jobs:
         run: docker compose -f docker-compose.yml -p ci-basic up -d --build --wait
 
       - name: Run integration tests
-        run: docker compose -f docker-compose.yml -p ci-basic run --rm --no-deps -v "$PWD/app/test:/app/test:ro" app npm run test
+        run: docker compose -f docker-compose.yml -p ci-basic run --rm --no-deps -v "$PWD/app/test:/app/test:ro" app node test/test.js
 
       - name: Cleanup stack
         if: always()
