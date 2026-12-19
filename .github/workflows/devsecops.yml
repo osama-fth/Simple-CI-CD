@@ -1,4 +1,5 @@
 name: DevSecOps CI/CD (Security Gates)
+run-name: "DevSecOps Security Gates · ${{ github.ref_name }}"
 
 on:
   push:
@@ -207,9 +208,14 @@ jobs:
 
       - name: Run OWASP ZAP Baseline DAST scan
         run: |
+          rm -rf "$PWD/.zap-tmp"
+          mkdir -p "$PWD/.zap-tmp"
+          cp "$PWD/.zap/rules.tsv" "$PWD/.zap-tmp/rules.tsv"
+          chmod 777 "$PWD/.zap-tmp"
+          chmod 644 "$PWD/.zap-tmp/rules.tsv"
           docker run --rm \
             --network ci-dast_default \
-            -v "$PWD/.zap/rules.tsv:/zap/wrk/rules.tsv:ro" \
+            -v "$PWD/.zap-tmp:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t http://app:3000/login -c rules.tsv -I
 
@@ -217,6 +223,7 @@ jobs:
         if: always()
         run: |
           docker compose -f docker-compose.yml -p ci-dast down -v --remove-orphans || true
+          rm -rf "$PWD/.zap-tmp"
           if [ -f /tmp/.ci_devsecops_created_env ]; then
             rm -f .env /tmp/.ci_devsecops_created_env
           fi

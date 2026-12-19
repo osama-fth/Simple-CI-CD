@@ -1,4 +1,5 @@
 name: CI Base (No Security Gates)
+run-name: "CI Base (No Security) · ${{ github.ref_name }}"
 
 on:
   push:
